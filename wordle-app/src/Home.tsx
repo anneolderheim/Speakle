@@ -19,7 +19,7 @@ const WordleWithSpeech: React.FC = () => {
   const [previousGuesses, setPreviousGuesses] = useState<PreviousGuess[]>([]);
   const [targetWord] = useState<string>('apple'); // Hardcoded for now, you can replace it with random word logic
 
-  const SpeechRecognition = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
+  const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   const recognition = new SpeechRecognition();
 
   recognition.continuous = false;
@@ -27,13 +27,13 @@ const WordleWithSpeech: React.FC = () => {
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
 
-  recognition.onresult = (event: SpeechRecognitionEvent) => {
+  recognition.onresult = (event: any) => {
     const spokenGuess = event.results[0][0].transcript.trim().toLowerCase();
     setGuess(spokenGuess);
     handleGuess(spokenGuess);
   };
 
-  recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+  recognition.onerror = (event: any) => {
     setFeedback([`Error occurred in recognition: ${event.error}`]);
   };
 
