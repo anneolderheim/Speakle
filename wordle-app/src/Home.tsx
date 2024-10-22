@@ -1,4 +1,3 @@
-// WordleWithSpeech.tsx
 import React, { useEffect, useState } from 'react';
 import { evaluateGuess } from './speakleLogic';
 import Grid from './components/grid';
@@ -20,17 +19,15 @@ const WordleWithSpeech: React.FC = () => {
   const [modalVisible, setModalVisible] = useState<boolean>(false);
   const [targetWord, setTargetWord] = useState<string>(''); // State to hold the target word
 
+  async function fetchRandomWord() {
+    const randomWord = await getRandomWordFromFile('/wordList.txt');
+    setTargetWord(randomWord);
+    console.log(randomWord);
+  }
 
-    async function fetchRandomWord() {
-      const randomWord = await getRandomWordFromFile('/wordList.txt'); 
-      setTargetWord(randomWord);
-      console.log(randomWord);
-    }
-
-    useEffect(() => {
-      fetchRandomWord(); 
-    }, []);
-
+  useEffect(() => {
+    fetchRandomWord();
+  }, []);
 
   async function getRandomWordFromFile(fileUrl: string): Promise<string> {
     const response = await fetch(fileUrl);
@@ -39,7 +36,7 @@ const WordleWithSpeech: React.FC = () => {
     const randomIndex = Math.floor(Math.random() * words.length);
     return words[randomIndex];
   }
-  
+
   //Speech recognition settings
   const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   const recognition = new SpeechRecognition();
@@ -91,10 +88,9 @@ const WordleWithSpeech: React.FC = () => {
   };
 
   const closeModal = () => {
-    setModalVisible(false);
-    // Optionally reset the game here
-    // resetGame(); // Uncomment if you have a resetGame function
+    setModalVisible(false); // Close the modal
   };
+
   const restart = () => {
     setGuess('');
     setFeedback([]);
@@ -104,9 +100,8 @@ const WordleWithSpeech: React.FC = () => {
     setAllowedGuesses(6);
     setPreviousGuesses([]);
     fetchRandomWord();
+    setModalVisible(false); 
   };
-
-
 
   return (
     <div className="flex flex-col items-center justify-center">
@@ -117,7 +112,7 @@ const WordleWithSpeech: React.FC = () => {
         <Grid guesses={previousGuesses} />
       </div>
 
-      <div className="flex flex-col mb-4"> {/* Use flex-col to stack buttons vertically */}
+      <div className="flex flex-col mb-4">
         {isListening ? (
           <button
             onClick={stopListening}
@@ -134,21 +129,18 @@ const WordleWithSpeech: React.FC = () => {
             className={`px-4 py-2 font-semibold text-white rounded-lg transition duration-300
               ${isListening ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-500 hover:bg-blue-600'}`}
           >
-            Start Speaking
+            Press to Start Speaking
           </button>
         )}
       </div>
 
-      {/* Modal for game over or win message */}
       {modalVisible && (
-        <Modal 
-          message={win ? 'You won!' : `Game over! The word was ${targetWord}`} 
-          onClose={closeModal} 
+        <Modal
+          message={win ? 'You won! Congratulations' : `Game over! The word was ${targetWord}`}
+          onRestart={restart} // Pass restart function with the correct prop name
+          onClose={closeModal} // Pass close function to Modal
         />
       )}
-      <p>Feedback: {feedback.join(', ')}</p>
-      {gameOver && (win ? <p>You won!</p> : <p>Game over! The word was {targetWord}</p>)}
-      <button onClick={restart}>Restart</button>
     </div>
   );
 };
