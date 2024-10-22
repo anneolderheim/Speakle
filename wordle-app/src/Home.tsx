@@ -1,8 +1,7 @@
 // WordleWithSpeech.tsx
 import React, { useState } from 'react';
 import { evaluateGuess } from './speakleLogic';
-
-
+import './index.css';
 
 interface PreviousGuess {
   guess: string;
@@ -67,29 +66,52 @@ const WordleWithSpeech: React.FC = () => {
   };
 
   return (
-    <div>
-      <h1>Wordle with Speech Recognition (TypeScript)</h1>
-      <p>Click the button and say a 5-letter word:</p>
-      <button onClick={startListening} disabled={isListening || gameOver}>
-        {isListening ? 'Listening...' : 'Start Speaking'}
-      </button>
-      <button onClick={stopListening} disabled={!isListening}>
-        Stop Listening
-      </button>
-
-      <p>Your guess: {guess}</p>
-      <div>
+    <div className="flex flex-col items-center justify-center ">
+      <h1 className="text-3xl font-bold text-center mb-4">Speakle</h1>
+      <p className="mb-4">Click the button and say a 5-letter word:</p>
+      
+      <div className="flex space-x-4 mb-4">
+        <button
+          onClick={startListening}
+          disabled={isListening || gameOver}
+          className={`px-4 py-2 rounded-md text-white ${
+            isListening || gameOver ? 'bg-gray-400' : 'bg-blue-500 hover:bg-blue-600'
+          }`}
+        >
+          {isListening ? 'Listening...' : 'Start Speaking'}
+        </button>
+        <button
+          onClick={stopListening}
+          disabled={!isListening}
+          className={`px-4 py-2 rounded-md text-white ${
+            isListening ? 'bg-red-500 hover:bg-red-600' : 'bg-gray-400'
+          }`}
+        >
+          Stop Listening
+        </button>
+      </div>
+  
+      <p className="mb-4">Your guess: {guess}</p>
+  
+      <div className="mb-4">
         {previousGuesses.map((entry, index) => (
-          <div key={index}>
+          <div key={index} className="mb-2">
             <p>Guess: {entry.guess}</p>
             <p>Feedback: {entry.feedback.join(', ')}</p>
           </div>
         ))}
       </div>
-      <p>Feedback: {feedback.join(', ')}</p>
-      {gameOver && (win ? <p>You won!</p> : <p>Game over! The word was {targetWord}</p>)}
+  
+      <p className="mb-4">Feedback: {feedback.join(', ')}</p>
+  
+      {gameOver && (
+        <p className="text-lg font-semibold">
+          {win ? 'You won!' : `Game over! The word was ${targetWord}`}
+        </p>
+      )}
     </div>
   );
+  
 };
 
 export default WordleWithSpeech;
