@@ -1,5 +1,5 @@
 // WordleWithSpeech.tsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { evaluateGuess } from './speakleLogic';
 
 
@@ -17,8 +17,20 @@ const WordleWithSpeech: React.FC = () => {
   const [isListening, setIsListening] = useState<boolean>(false);
   const [allowedGuesses, setAllowedGuesses] = useState<number>(6);
   const [previousGuesses, setPreviousGuesses] = useState<PreviousGuess[]>([]);
+  const [targetWord, setTargetWord] = useState<string>(''); // State to hold the target word
 
-  
+
+    async function fetchRandomWord() {
+      const randomWord = await getRandomWordFromFile('/wordList.txt'); 
+      setTargetWord(randomWord);
+      console.log(randomWord);
+    }
+
+    useEffect(() => {
+      fetchRandomWord(); 
+    }, []);
+
+
   async function getRandomWordFromFile(fileUrl: string): Promise<string> {
     const response = await fetch(fileUrl);
     const data = await response.text();
@@ -27,17 +39,7 @@ const WordleWithSpeech: React.FC = () => {
     return words[randomIndex];
   }
   
-  // Usage
-  const fileUrl = '/wordList.txt';  // Place the file in your public folder
-  getRandomWordFromFile(fileUrl).then(randomWord => {
-    console.log('Random Word:', randomWord);
-    console.log('test');
-  });
-
-
-
-  const [targetWord] = useState<string>('apple');
-
+  //Speech recognition settings
   const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   const recognition = new SpeechRecognition();
 
@@ -85,6 +87,17 @@ const WordleWithSpeech: React.FC = () => {
     }
   };
 
+  const restart = () => {
+    setGuess('');
+    setFeedback([]);
+    setGameOver(false);
+    setWin(false);
+    setIsListening(false);
+    setAllowedGuesses(6);
+    setPreviousGuesses([]);
+    fetchRandomWord();
+  };
+
   return (
     <div>
       <h1>Wordle with Speech Recognition (TypeScript)</h1>
@@ -107,6 +120,7 @@ const WordleWithSpeech: React.FC = () => {
       </div>
       <p>Feedback: {feedback.join(', ')}</p>
       {gameOver && (win ? <p>You won!</p> : <p>Game over! The word was {targetWord}</p>)}
+      <button onClick={restart}>Restart</button>
     </div>
   );
 };
