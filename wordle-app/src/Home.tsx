@@ -17,7 +17,26 @@ const WordleWithSpeech: React.FC = () => {
   const [isListening, setIsListening] = useState<boolean>(false);
   const [allowedGuesses, setAllowedGuesses] = useState<number>(6);
   const [previousGuesses, setPreviousGuesses] = useState<PreviousGuess[]>([]);
-  const [targetWord] = useState<string>('apple'); // Hardcoded for now, you can replace it with random word logic
+
+  
+  async function getRandomWordFromFile(fileUrl: string): Promise<string> {
+    const response = await fetch(fileUrl);
+    const data = await response.text();
+    const words = data.split(/\r?\n/);
+    const randomIndex = Math.floor(Math.random() * words.length);
+    return words[randomIndex];
+  }
+  
+  // Usage
+  const fileUrl = '/wordList.txt';  // Place the file in your public folder
+  getRandomWordFromFile(fileUrl).then(randomWord => {
+    console.log('Random Word:', randomWord);
+    console.log('test');
+  });
+
+
+
+  const [targetWord] = useState<string>('apple');
 
   const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   const recognition = new SpeechRecognition();
