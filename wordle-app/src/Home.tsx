@@ -1,8 +1,8 @@
 // WordleWithSpeech.tsx
 import React, { useEffect, useState } from 'react';
 import { evaluateGuess } from './speakleLogic';
-
-
+import Grid from './components/grid';
+import Modal from './components/Modal'; // Adjust the path as necessary
 
 interface PreviousGuess {
   guess: string;
@@ -17,6 +17,7 @@ const WordleWithSpeech: React.FC = () => {
   const [isListening, setIsListening] = useState<boolean>(false);
   const [allowedGuesses, setAllowedGuesses] = useState<number>(6);
   const [previousGuesses, setPreviousGuesses] = useState<PreviousGuess[]>([]);
+  const [modalVisible, setModalVisible] = useState<boolean>(false);
   const [targetWord, setTargetWord] = useState<string>(''); // State to hold the target word
 
 
@@ -82,11 +83,18 @@ const WordleWithSpeech: React.FC = () => {
     if (spokenGuess === targetWord) {
       setWin(true);
       setGameOver(true);
+      setModalVisible(true); // Show modal on win
     } else if (allowedGuesses - 1 === 0) {
       setGameOver(true);
+      setModalVisible(true); // Show modal on game over
     }
   };
 
+  const closeModal = () => {
+    setModalVisible(false);
+    // Optionally reset the game here
+    // resetGame(); // Uncomment if you have a resetGame function
+  };
   const restart = () => {
     setGuess('');
     setFeedback([]);
@@ -98,26 +106,46 @@ const WordleWithSpeech: React.FC = () => {
     fetchRandomWord();
   };
 
-  return (
-    <div>
-      <h1>Wordle with Speech Recognition (TypeScript)</h1>
-      <p>Click the button and say a 5-letter word:</p>
-      <button onClick={startListening} disabled={isListening || gameOver}>
-        {isListening ? 'Listening...' : 'Start Speaking'}
-      </button>
-      <button onClick={stopListening} disabled={!isListening}>
-        Stop Listening
-      </button>
 
-      <p>Your guess: {guess}</p>
-      <div>
-        {previousGuesses.map((entry, index) => (
-          <div key={index}>
-            <p>Guess: {entry.guess}</p>
-            <p>Feedback: {entry.feedback.join(', ')}</p>
-          </div>
-        ))}
+
+  return (
+    <div className="flex flex-col items-center justify-center">
+      <h1 className="font-bold text-center mb-4 text-7xl p-5 font-pally">Speakle</h1>
+      <p className="mb-4 text-xl">Guess the correct 5-letter word!</p>
+
+      <div className="flex justify-center items-center p-5">
+        <Grid guesses={previousGuesses} />
       </div>
+
+      <div className="flex flex-col mb-4"> {/* Use flex-col to stack buttons vertically */}
+        {isListening ? (
+          <button
+            onClick={stopListening}
+            disabled={!isListening}
+            className={`px-4 py-2 font-semibold text-white rounded-lg transition duration-300
+              ${isListening ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-500 hover:bg-blue-600'}`}
+          >
+            Stop Listening
+          </button>
+        ) : (
+          <button
+            onClick={startListening}
+            disabled={isListening || gameOver}
+            className={`px-4 py-2 font-semibold text-white rounded-lg transition duration-300
+              ${isListening ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-500 hover:bg-blue-600'}`}
+          >
+            Start Speaking
+          </button>
+        )}
+      </div>
+
+      {/* Modal for game over or win message */}
+      {modalVisible && (
+        <Modal 
+          message={win ? 'You won!' : `Game over! The word was ${targetWord}`} 
+          onClose={closeModal} 
+        />
+      )}
       <p>Feedback: {feedback.join(', ')}</p>
       {gameOver && (win ? <p>You won!</p> : <p>Game over! The word was {targetWord}</p>)}
       <button onClick={restart}>Restart</button>
