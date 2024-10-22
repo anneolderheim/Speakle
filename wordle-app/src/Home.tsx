@@ -1,5 +1,5 @@
 // WordleWithSpeech.tsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { evaluateGuess } from './speakleLogic';
 import Grid from './components/grid';
 import Modal from './components/Modal'; // Adjust the path as necessary
@@ -17,9 +17,30 @@ const WordleWithSpeech: React.FC = () => {
   const [isListening, setIsListening] = useState<boolean>(false);
   const [allowedGuesses, setAllowedGuesses] = useState<number>(6);
   const [previousGuesses, setPreviousGuesses] = useState<PreviousGuess[]>([]);
-  const [targetWord] = useState<string>('apple'); // Hardcoded for now, you can replace it with random word logic
   const [modalVisible, setModalVisible] = useState<boolean>(false);
+  const [targetWord, setTargetWord] = useState<string>(''); // State to hold the target word
 
+
+    async function fetchRandomWord() {
+      const randomWord = await getRandomWordFromFile('/wordList.txt'); 
+      setTargetWord(randomWord);
+      console.log(randomWord);
+    }
+
+    useEffect(() => {
+      fetchRandomWord(); 
+    }, []);
+
+
+  async function getRandomWordFromFile(fileUrl: string): Promise<string> {
+    const response = await fetch(fileUrl);
+    const data = await response.text();
+    const words = data.split(/\r?\n/);
+    const randomIndex = Math.floor(Math.random() * words.length);
+    return words[randomIndex];
+  }
+  
+  //Speech recognition settings
   const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   const recognition = new SpeechRecognition();
 
@@ -74,6 +95,18 @@ const WordleWithSpeech: React.FC = () => {
     // Optionally reset the game here
     // resetGame(); // Uncomment if you have a resetGame function
   };
+  const restart = () => {
+    setGuess('');
+    setFeedback([]);
+    setGameOver(false);
+    setWin(false);
+    setIsListening(false);
+    setAllowedGuesses(6);
+    setPreviousGuesses([]);
+    fetchRandomWord();
+  };
+
+
 
   return (
     <div className="flex flex-col items-center justify-center">
@@ -113,6 +146,9 @@ const WordleWithSpeech: React.FC = () => {
           onClose={closeModal} 
         />
       )}
+      <p>Feedback: {feedback.join(', ')}</p>
+      {gameOver && (win ? <p>You won!</p> : <p>Game over! The word was {targetWord}</p>)}
+      <button onClick={restart}>Restart</button>
     </div>
   );
 };
