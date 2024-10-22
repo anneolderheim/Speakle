@@ -10,6 +10,7 @@ const root = ReactDOM.createRoot(
 );
 root.render(
   <React.StrictMode>
+      <h1 className="text-4xl font-bold text-blue-500">Hello, Tailwind CSS!</h1>
     <Home />
   </React.StrictMode>
 );
