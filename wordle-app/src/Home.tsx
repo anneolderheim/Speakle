@@ -11,10 +11,12 @@ interface PreviousGuess {
 
 const WordleWithSpeech: React.FC = () => {
   const [guess, setGuess] = useState<string>('');
+  const [spokenGuess, setSpokenGuess] = useState<string>(''); 
   const [feedback, setFeedback] = useState<string[]>([]);
   const [gameOver, setGameOver] = useState<boolean>(false);
   const [win, setWin] = useState<boolean>(false);
   const [isListening, setIsListening] = useState<boolean>(false);
+  const [waitingForConfirmation, setWaitingForConfirmation] = useState<boolean>(false);
   const [allowedGuesses, setAllowedGuesses] = useState<number>(6);
   const [previousGuesses, setPreviousGuesses] = useState<PreviousGuess[]>([]);
   const [targetWord, setTargetWord] = useState<string>(''); // State to hold the target word
@@ -49,18 +51,39 @@ const WordleWithSpeech: React.FC = () => {
   recognition.maxAlternatives = 1;
 
   recognition.onresult = (event: any) => {
-    const spokenGuess = event.results[0][0].transcript.trim().toLowerCase();
-    setGuess(spokenGuess);
-    handleGuess(spokenGuess);
+    const transcript = event.results[0][0].transcript.trim().toLowerCase();
+    if (waitingForConfirmation) {
+      console.log('waiting for confirmation');
+      if (transcript === 'yes') {
+        handleGuess(spokenGuess); // Process the guess
+      } else if (transcript === 'no') {
+        setFeedback(['Please try again.']); // Let user guess again
+      }
+      setWaitingForConfirmation(false); 
+    } else {
+      setSpokenGuess(transcript); // Store the spoken word
+      setFeedback([`Did you say "${transcript}"? Please say yes or no.`]); // Ask for confirmation
+      setWaitingForConfirmation(true); 
+    }
   };
+
+
+  /*
+  recognition.onend = () => {
+    if (waitingForConfirmation && !gameOver) {
+      startListening(); 
+    }
+  };
+
+  */
 
   recognition.onerror = (event: any) => {
     setFeedback([`Error occurred in recognition: ${event.error}`]);
   };
 
   const startListening = () => {
-    setIsListening(true);
-    recognition.start();
+      setIsListening(true);
+      recognition.start();
   };
 
   const stopListening = () => {
@@ -126,3 +149,7 @@ const WordleWithSpeech: React.FC = () => {
 };
 
 export default WordleWithSpeech;
+function setContinueSpeaking(arg0: boolean) {
+  throw new Error('Function not implemented.');
+}
+
