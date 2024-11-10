@@ -24,7 +24,7 @@ const WordleWithSpeech: React.FC = () => {
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
 
   async function fetchRandomWord() {
-    const randomWord = await getRandomWordFromFile('/wordList.txt');
+    const randomWord = await getRandomWordFromFile('/wordListDEMO.txt');
     setTargetWord(randomWord);
     console.log(randomWord);
   }
