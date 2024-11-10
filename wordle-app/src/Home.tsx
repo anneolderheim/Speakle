@@ -1,4 +1,3 @@
-// WordleWithSpeech.tsx
 import React, { useEffect, useState } from 'react';
 import { evaluateGuess } from './speakleLogic';
 import Grid from './components/grid';
