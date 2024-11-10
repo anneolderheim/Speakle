@@ -177,7 +177,4 @@ const WordleWithSpeech: React.FC = () => {
 };
 
 export default WordleWithSpeech;
-function setContinueSpeaking(arg0: boolean) {
-  throw new Error('Function not implemented.');
-}
 
