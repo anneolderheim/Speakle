@@ -63,6 +63,7 @@ const WordleWithSpeech: React.FC = () => {
       setFeedback([`Did you say "${transcript}"? Please say yes or no.`]); // Ask for confirmation
       setWaitingForConfirmation(true); 
     }
+    console.log(transcript)
   };
 
 
