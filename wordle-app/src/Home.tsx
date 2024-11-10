@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { evaluateGuess } from './speakleLogic';
 import Grid from './components/grid';
 import Modal from './components/Modal'; // Adjust the path as necessary
+import axios from 'axios';
 
 interface PreviousGuess {
   guess: string;
@@ -20,6 +21,7 @@ const WordleWithSpeech: React.FC = () => {
   const [previousGuesses, setPreviousGuesses] = useState<PreviousGuess[]>([]);
   const [modalVisible, setModalVisible] = useState<boolean>(false);
   const [targetWord, setTargetWord] = useState<string>(''); // State to hold the target word
+  const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
 
   async function fetchRandomWord() {
     const randomWord = await getRandomWordFromFile('/wordList.txt');
@@ -50,6 +52,8 @@ const WordleWithSpeech: React.FC = () => {
 
   recognition.onresult = (event: any) => {
     const transcript = event.results[0][0].transcript.trim().toLowerCase();
+    // alert(transcript);
+    // handleSynthesize(transcript);
     if (waitingForConfirmation) {
       console.log('waiting for confirmation');
       if (transcript === 'yes') {
@@ -60,6 +64,7 @@ const WordleWithSpeech: React.FC = () => {
       setWaitingForConfirmation(false); 
     } else {
       setSpokenGuess(transcript); // Store the spoken word
+      handleSynthesize(`Did you say "${transcript}"? Please say yes or no.`); // Synthesize the confirmation message
       setFeedback([`Did you say "${transcript}"? Please say yes or no.`]); // Ask for confirmation
       setWaitingForConfirmation(true); 
     }
@@ -125,6 +130,14 @@ const WordleWithSpeech: React.FC = () => {
     setPreviousGuesses([]);
     fetchRandomWord();
     setModalVisible(false); 
+  };
+
+  const handleSynthesize = async (spokenGuess: string) => {
+    const response = await axios.post('http://localhost:3001/synthesize', { text: "" + spokenGuess });
+    const audioSrc = `data:audio/mp3;base64, ${response.data.audioContent}`;
+    const audioElement = new Audio(audioSrc);
+    setAudio(audioElement);
+    audioElement.play();
   };
 
   return (
