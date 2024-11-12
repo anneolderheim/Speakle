@@ -9,7 +9,6 @@ interface GridProps {
   guesses: PreviousGuess[]; 
 }
 
-// Color mapping object
 const colorMapper: Record<string, string> = {
   green: "#85B87E",
   yellow: "#EAD77B",
@@ -21,18 +20,16 @@ const Grid: React.FC<GridProps> = ({ guesses }) => {
     const row = Math.floor(index / 5);
     const col = index % 5;
 
-    // Check if the row is within the range of guesses
     if (row < guesses.length) {
       const { guess, feedback } = guesses[row];
       if (col < guess.length) {
-        const letter = guess[col].toUpperCase(); // Capitalize the letter
-        const backgroundColor = colorMapper[feedback[col].toLowerCase()] || '#B8B8B8'; // Default to gray
+        const letter = guess[col].toUpperCase(); 
+        const backgroundColor = colorMapper[feedback[col].toLowerCase()] || '#B8B8B8'; 
         return { letter, backgroundColor };
       }
     }
 
-    // Return empty cells for the remaining slots
-    return { letter: '', backgroundColor: '#FFFFFF' }; // Default background color
+    return { letter: '', backgroundColor: '#FFFFFF' }; 
   });
 
   return (
