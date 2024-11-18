@@ -206,7 +206,7 @@ const WordleWithSpeech: React.FC = () => {
       </div>
       {modalVisible && (
         <Modal
-          message={win ? 'You won! Congratulations' : `Game over! The word was ${targetWord}`}
+          message={win ? `You won, Congratulations! The word was ${targetWord}` : `Game over! The word was ${targetWord}`}
           onRestart={restart}
           onClose={closeModal}
         />

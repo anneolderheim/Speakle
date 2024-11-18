@@ -1,16 +1,49 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
 
 interface ModalProps {
   message: string;
   onRestart: () => void;
-  onClose: () => void; // Add onClose prop
+  onClose: () => void;
 }
 
 const Modal: React.FC<ModalProps> = ({ message, onRestart, onClose }) => {
+  // State for word definition and example sentence
+  const [definition, setDefinition] = useState<string | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<boolean>(false);
+
   // Split the message into parts
   const messageParts = message.split(' ');
   const targetWord = messageParts.pop(); // Get the last word
   const restMessage = messageParts.join(' '); // Join the remaining words
+
+  // Fetch definition and example from API
+  useEffect(() => {
+    const fetchDefinitionAndExample = async () => {
+      if (!targetWord) return;
+
+      setLoading(true);
+      setError(false);
+
+      try {
+        const response = await axios.get(
+          `https://api.dictionaryapi.dev/api/v2/entries/en/${targetWord.toLowerCase()}`
+        );
+        const meanings = response.data[0]?.meanings || [];
+        const firstDefinition =
+          meanings[0]?.definitions[0]?.definition || "No definition found.";
+       
+        setDefinition(firstDefinition);
+      } catch (err) {
+        setError(true);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDefinitionAndExample();
+  }, [targetWord]);
 
   return (
     <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50">
@@ -25,6 +58,13 @@ const Modal: React.FC<ModalProps> = ({ message, onRestart, onClose }) => {
           {restMessage}
           <span className="text-blue-500 font-bold">{` ${targetWord?.toUpperCase()}`}</span> {/* Apply styles to the last word */}
         </p>
+        {loading && <p className="text-sm text-gray-600 mt-2">Loading definition...</p>}
+        {error && <p className="text-sm text-red-500 mt-2">Error fetching definition.</p>}
+        {definition && !loading && !error && (
+          <>
+            <p className="text-sm text-gray-600 text-center mt-2">{`Definition: ${definition}`}</p>
+          </>
+        )}
         <button
           className="bg-blue-500 text-white rounded px-4 py-2 mt-4"
           onClick={onRestart}
