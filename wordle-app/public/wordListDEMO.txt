@@ -1,6 +1,2 @@
-crane
-abort
-hello
-train
 happy
 windy
