@@ -4,9 +4,14 @@ module.exports = {
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
-    extend: {ontFamily: {
-      pally: ['Pally', 'sans-serif'], // Add Pally font
-    },},
+    extend: {
+      fontFamily: {
+        pally: ['Pally', 'sans-serif'], // Add Pally font
+      },
+      animation: {
+        pulse: 'pulse 1.2s ease-in-out infinite', // Custom pulse animation to make it faster (0.5s)
+      },
+    },
   },
   plugins: [],
 }
