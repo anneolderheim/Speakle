@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { evaluateGuess } from './speakleLogic';
 import Grid from './components/grid';
-import Modal from './components/Modal';
+import Modal from './components/Modal'; // Adjust the path as necessary
 import Keyboard from './components/Keyboard';
+import axios from 'axios';
 
 interface PreviousGuess {
   guess: string;
@@ -11,19 +12,22 @@ interface PreviousGuess {
 
 const WordleWithSpeech: React.FC = () => {
   const [guess, setGuess] = useState<string>('');
+  const [spokenGuess, setSpokenGuess] = useState<string>(''); 
   const [feedback, setFeedback] = useState<string[]>([]);
   const [gameOver, setGameOver] = useState<boolean>(false);
   const [win, setWin] = useState<boolean>(false);
   const [isListening, setIsListening] = useState<boolean>(false);
+  const [waitingForConfirmation, setWaitingForConfirmation] = useState<boolean>(false);
   const [allowedGuesses, setAllowedGuesses] = useState<number>(6);
   const [previousGuesses, setPreviousGuesses] = useState<PreviousGuess[]>([]);
   const [modalVisible, setModalVisible] = useState<boolean>(false);
   const [targetWord, setTargetWord] = useState<string>(''); // State to hold the target word
   const [keyColors, setKeyColors] = useState<{ [key: string]: string }>({});
-  const [input, setInput] = useState<string>(''); 
+  const [input, setInput] = useState<string>('');
+  const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
 
   async function fetchRandomWord() {
-    const randomWord = await getRandomWordFromFile('/wordList.txt');
+    const randomWord = await getRandomWordFromFile('/wordListDEMO.txt');
     setTargetWord(randomWord);
     console.log(randomWord);
   }
@@ -40,7 +44,7 @@ const WordleWithSpeech: React.FC = () => {
     return words[randomIndex];
   }
 
-  // Speech recognition settings
+  //Speech recognition settings
   const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   const recognition = new SpeechRecognition();
 
@@ -50,18 +54,43 @@ const WordleWithSpeech: React.FC = () => {
   recognition.maxAlternatives = 1;
 
   recognition.onresult = (event: any) => {
-    const spokenGuess = event.results[0][0].transcript.trim().toLowerCase();
-    setGuess(spokenGuess);
-    handleGuess(spokenGuess);
+    const transcript = event.results[0][0].transcript.trim().toLowerCase();
+    // alert(transcript);
+    // handleSynthesize(transcript);
+    if (waitingForConfirmation) {
+      console.log('waiting for confirmation');
+      if (transcript === 'yes') {
+        handleGuess(spokenGuess); // Process the guess
+      } else if (transcript === 'no') {
+        setFeedback(['Please try again.']); // Let user guess again
+      }
+      setWaitingForConfirmation(false); 
+    } else {
+      setSpokenGuess(transcript); // Store the spoken word
+      handleSynthesize(`Did you say "${transcript}"? Please say yes or no.`); // Synthesize the confirmation message
+      setFeedback([`Did you say "${transcript}"? Please say yes or no.`]); // Ask for confirmation
+      setWaitingForConfirmation(true); 
+    }
+    console.log(transcript)
   };
+
+
+  /*
+  recognition.onend = () => {
+    if (waitingForConfirmation && !gameOver) {
+      startListening(); 
+    }
+  };
+
+  */
 
   recognition.onerror = (event: any) => {
     setFeedback([`Error occurred in recognition: ${event.error}`]);
   };
 
   const startListening = () => {
-    setIsListening(true);
-    recognition.start();
+      setIsListening(true);
+      recognition.start();
   };
 
   const stopListening = () => {
@@ -76,18 +105,13 @@ const WordleWithSpeech: React.FC = () => {
     setInput(''); 
   };
 
-  const handleGuess = async (spokenGuess: string) => {
+  const handleGuess = (spokenGuess: string) => {
     if (spokenGuess.length !== 5) {
       setFeedback(['Invalid guess! Must be a 5-letter word.']);
+      handleSynthesize('Invalid guess! Must be a 5-letter word.');
       return;
     }
-
-    if (!(await validateGuess(spokenGuess))) {
-      setFeedback(['Invalid guess! Must be a valid 5-letter word.']);
-      console.log(feedback);
-      return;
-    }
-    // checks if the guessed word is in the word list
+    
     const guessFeedback = evaluateGuess(spokenGuess, targetWord);
     setPreviousGuesses([...previousGuesses, { guess: spokenGuess, feedback: guessFeedback }]);
     setFeedback(guessFeedback);
@@ -107,19 +131,6 @@ const WordleWithSpeech: React.FC = () => {
     setModalVisible(false); // Close the modal
   };
 
-  const validateGuess = async (guess: string): Promise<boolean> => {
-    try {
-      const response = await fetch('/wordList.txt');
-      const data = await response.text();
-      const words = data.split(/\r?\n/);
-      return words.includes(guess.toLowerCase());
-    } catch (error) {
-      console.error('Error fetching word list:', error);
-      return false;
-    }
-  };
-  
-
   const restart = () => {
     setGuess('');
     setFeedback([]);
@@ -129,8 +140,15 @@ const WordleWithSpeech: React.FC = () => {
     setAllowedGuesses(6);
     setPreviousGuesses([]);
     fetchRandomWord();
-    setModalVisible(false);
-    setKeyColors({});
+    setModalVisible(false); 
+  };
+
+  const handleSynthesize = async (spokenGuess: string) => {
+    const response = await axios.post('http://localhost:3001/synthesize', { text: "" + spokenGuess });
+    const audioSrc = `data:audio/mp3;base64, ${response.data.audioContent}`;
+    const audioElement = new Audio(audioSrc);
+    setAudio(audioElement);
+    audioElement.play();
   };
 
   return (

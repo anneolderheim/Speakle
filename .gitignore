@@ -10,6 +10,3 @@ node_modules/
 # Ignore build directories
 build/
 dist/
-
-# Ignore specific files
-wordle-app/src/Home.tsx
