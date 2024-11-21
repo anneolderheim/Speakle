@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { evaluateGuess } from './speakleLogic';
 import Grid from './components/grid';
 import Modal from './components/Modal';
@@ -21,15 +21,18 @@ const WordleWithSpeech: React.FC = () => {
   const [targetWord, setTargetWord] = useState<string>(''); // State to hold the target word
   const [keyColors, setKeyColors] = useState<{ [key: string]: string }>({});
   const [input, setInput] = useState<string>(''); 
+  const wordCounterRef = useRef<number>(0); // Use useRef for a persistent counter
 
-  async function fetchRandomWord() {
-    const randomWord = await getRandomWordFromFile('/wordList.txt');
-    setTargetWord(randomWord);
-    console.log(randomWord);
+  async function fetchWord() {
+    //const randomWord = await getRandomWordFromFile('/wordList.txt');
+    //setTargetWord(randomWord);
+    const selectedWord = await getSelectedWordFromFile('/wordList-testing.txt');
+    setTargetWord(selectedWord);
+    console.log("Selected word: ",selectedWord);
   }
 
   useEffect(() => {
-    fetchRandomWord();
+    fetchWord();
   }, []);
 
   async function getRandomWordFromFile(fileUrl: string): Promise<string> {
@@ -38,6 +41,16 @@ const WordleWithSpeech: React.FC = () => {
     const words = data.split(/\r?\n/);
     const randomIndex = Math.floor(Math.random() * words.length);
     return words[randomIndex];
+  }
+
+  async function getSelectedWordFromFile(fileUrl: string): Promise<string> {
+    const response = await fetch(fileUrl);
+    const data = await response.text();
+    const words = data.split(/\r?\n/);
+    const selectedWord = words[wordCounterRef.current % words.length];
+    console.log("first:",words[0]);
+    console.log("WordCount:", wordCounterRef.current);
+    return selectedWord || '';
   }
 
   // Speech recognition settings
@@ -121,6 +134,7 @@ const WordleWithSpeech: React.FC = () => {
   
 
   const restart = () => {
+    wordCounterRef.current += 1;
     setGuess('');
     setFeedback([]);
     setGameOver(false);
@@ -128,7 +142,7 @@ const WordleWithSpeech: React.FC = () => {
     setIsListening(false);
     setAllowedGuesses(6);
     setPreviousGuesses([]);
-    fetchRandomWord();
+    fetchWord();
     setModalVisible(false);
     setKeyColors({});
   };
