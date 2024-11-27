@@ -25,9 +25,21 @@ const WordleWithSpeech: React.FC = () => {
   const [keyColors, setKeyColors] = useState<{ [key: string]: string }>({});
   const [input, setInput] = useState<string>('');
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
+  const [definitionSpoken, setDefinitionSpoken] = useState<boolean>(false); // Add this line
+  const [playModalAudio, setPlayModalAudio] = useState<boolean>(false);
+
+    //Speech recognition settings
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+  
+    recognition.continuous = false;
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    
 
   async function fetchRandomWord() {
-    const randomWord = await getRandomWordFromFile('/wordListDEMO.txt');
+    const randomWord = await getRandomWordFromFile('/wordList.txt');
     setTargetWord(randomWord);
     console.log(randomWord);
   }
@@ -44,21 +56,10 @@ const WordleWithSpeech: React.FC = () => {
     return words[randomIndex];
   }
 
-  //Speech recognition settings
-  const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-  const recognition = new SpeechRecognition();
-
-  recognition.continuous = false;
-  recognition.lang = 'en-US';
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
 
   recognition.onresult = (event: any) => {
     const transcript = event.results[0][0].transcript.trim().toLowerCase();
-    // alert(transcript);
-    // handleSynthesize(transcript);
     if (waitingForConfirmation) {
-      console.log('waiting for confirmation');
       if (transcript === 'yes') {
         handleGuess(spokenGuess); // Process the guess
       } else if (transcript === 'no') {
@@ -71,18 +72,7 @@ const WordleWithSpeech: React.FC = () => {
       setFeedback([`Did you say "${transcript}"? Please say yes or no.`]); // Ask for confirmation
       setWaitingForConfirmation(true); 
     }
-    console.log(transcript)
   };
-
-
-  /*
-  recognition.onend = () => {
-    if (waitingForConfirmation && !gameOver) {
-      startListening(); 
-    }
-  };
-
-  */
 
   recognition.onerror = (event: any) => {
     setFeedback([`Error occurred in recognition: ${event.error}`]);
@@ -102,13 +92,45 @@ const WordleWithSpeech: React.FC = () => {
     e.preventDefault();
     setGuess(input)
     handleGuess(input);
+    // handleSynthesize(input);
     setInput(''); 
   };
 
-  const handleGuess = (spokenGuess: string) => {
+  const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+  const handleGuess = async (spokenGuess: string) => {
     if (spokenGuess.length !== 5) {
       setFeedback(['Invalid guess! Must be a 5-letter word.']);
       handleSynthesize('Invalid guess! Must be a 5-letter word.');
+      return;
+    }
+    if (!(await validateGuess(spokenGuess))) {
+      setFeedback(['Invalid guess! Must be a valid 5-letter word.']);
+      console.log(feedback);
+      return;
+    }
+    if (spokenGuess === targetWord) {
+      setWin(true);
+      setGameOver(true);
+      const guessFeedback = evaluateGuess(spokenGuess, targetWord);
+      setPreviousGuesses([...previousGuesses, { guess: spokenGuess, feedback: guessFeedback }]);
+      setFeedback(guessFeedback);
+      setDefinitionSpoken(false); // Reset the definition spoken flag
+      handleSynthesize(`Congratulations, you won! The word was ${targetWord}!`);
+      
+      await delay(5000);
+      setPlayModalAudio(true);
+      setModalVisible(true); // Show modal on win
+      return;
+    } else if (allowedGuesses - 1 === 0) {
+      setGameOver(true);
+      const guessFeedback = evaluateGuess(spokenGuess, targetWord);
+      setPreviousGuesses([...previousGuesses, { guess: spokenGuess, feedback: guessFeedback }]);
+      setFeedback(guessFeedback);
+      handleSynthesize(`Game over! The word was ${targetWord}`);
+      await delay(3000);
+      
+      setModalVisible(true); // Show modal on game over
       return;
     }
     
@@ -116,19 +138,25 @@ const WordleWithSpeech: React.FC = () => {
     setPreviousGuesses([...previousGuesses, { guess: spokenGuess, feedback: guessFeedback }]);
     setFeedback(guessFeedback);
     setAllowedGuesses(allowedGuesses - 1);
+    handleSynthesize(`You guessed ${spokenGuess}. ${guessFeedback.join(' ')}`);
 
-    if (spokenGuess === targetWord) {
-      setWin(true);
-      setGameOver(true);
-      setModalVisible(true); // Show modal on win
-    } else if (allowedGuesses - 1 === 0) {
-      setGameOver(true);
-      setModalVisible(true); // Show modal on game over
-    }
+    
   };
 
   const closeModal = () => {
     setModalVisible(false); // Close the modal
+  };
+
+  const validateGuess = async (guess: string): Promise<boolean> => {
+    try {
+      const response = await fetch('/wordList.txt');
+      const data = await response.text();
+      const words = data.split(/\r?\n/);
+      return words.includes(guess.toLowerCase());
+    } catch (error) {
+      console.error('Error fetching word list:', error);
+      return false;
+    }
   };
 
   const restart = () => {
@@ -141,10 +169,16 @@ const WordleWithSpeech: React.FC = () => {
     setPreviousGuesses([]);
     fetchRandomWord();
     setModalVisible(false); 
+    setDefinitionSpoken(false); // Reset the definition spoken flag
   };
 
-  const handleSynthesize = async (spokenGuess: string) => {
-    const response = await axios.post('http://localhost:3001/synthesize', { text: "" + spokenGuess });
+  const handleSynthesize = async (text: string) => {
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+
+    const response = await axios.post('http://localhost:3001/synthesize', { text });
     const audioSrc = `data:audio/mp3;base64, ${response.data.audioContent}`;
     const audioElement = new Audio(audioSrc);
     setAudio(audioElement);
@@ -227,6 +261,7 @@ const WordleWithSpeech: React.FC = () => {
           message={win ? `You won, Congratulations! The word was ${targetWord}` : `Game over! The word was ${targetWord}`}
           onRestart={restart}
           onClose={closeModal}
+          // onDefinitionFetch={handleDefinitionFetch} // Pass the handleDefinitionFetch function
         />
       )}
 

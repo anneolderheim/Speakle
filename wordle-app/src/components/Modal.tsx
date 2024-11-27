@@ -8,17 +8,22 @@ interface ModalProps {
 }
 
 const Modal: React.FC<ModalProps> = ({ message, onRestart, onClose }) => {
-  // State for word definition and example sentence
   const [definition, setDefinition] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<boolean>(false);
+  const [definitionSpoken, setDefinitionSpoken] = useState<boolean>(false); // Add this line
 
-  // Split the message into parts
   const messageParts = message.split(' ');
-  const targetWord = messageParts.pop(); // Get the last word
-  const restMessage = messageParts.join(' '); // Join the remaining words
+  const targetWord = messageParts.pop();
+  const restMessage = messageParts.join(' ');
 
-  // Fetch definition and example from API
+  const handleSynthesize = async (text: string) => {
+    const response = await axios.post('http://localhost:3001/synthesize', { text });
+    const audioSrc = `data:audio/mp3;base64, ${response.data.audioContent}`;
+    const audioElement = new Audio(audioSrc);
+    audioElement.play();
+  };
+
   useEffect(() => {
     const fetchDefinitionAndExample = async () => {
       if (!targetWord) return;
@@ -31,10 +36,13 @@ const Modal: React.FC<ModalProps> = ({ message, onRestart, onClose }) => {
           `https://api.dictionaryapi.dev/api/v2/entries/en/${targetWord.toLowerCase()}`
         );
         const meanings = response.data[0]?.meanings || [];
-        const firstDefinition =
-          meanings[0]?.definitions[0]?.definition || "No definition found.";
-       
+        const firstDefinition = meanings[0]?.definitions[0]?.definition || "No definition found.";
         setDefinition(firstDefinition);
+        if (!definitionSpoken) {
+          setDefinitionSpoken(true); // Set the flag to true
+          handleSynthesize(`The definition of ${targetWord} is: ${firstDefinition}`);
+          
+        }
       } catch (err) {
         setError(true);
       } finally {
@@ -43,7 +51,7 @@ const Modal: React.FC<ModalProps> = ({ message, onRestart, onClose }) => {
     };
 
     fetchDefinitionAndExample();
-  }, [targetWord]);
+  }, [targetWord, definitionSpoken]);
 
   return (
     <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-50">
