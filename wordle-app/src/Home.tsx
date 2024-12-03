@@ -3,6 +3,7 @@ import { evaluateGuess } from './speakleLogic';
 import Grid from './components/grid';
 import Modal from './components/Modal';
 import Keyboard from './components/Keyboard';
+import './Home.css';
 
 interface PreviousGuess {
   guess: string;
@@ -21,7 +22,10 @@ const WordleWithSpeech: React.FC = () => {
   const [targetWord, setTargetWord] = useState<string>(''); // State to hold the target word
   const [keyColors, setKeyColors] = useState<{ [key: string]: string }>({});
   const [input, setInput] = useState<string>(''); 
+  const [showTypingField, setShowTypingField] = useState<boolean>(true); // Controls visibility of typing field
   const wordCounterRef = useRef<number>(0); // Use useRef for a persistent counter
+  
+  let timesTriedSayingWord = 0;
 
   async function fetchWord() {
     //const randomWord = await getRandomWordFromFile('/wordList.txt');
@@ -92,11 +96,13 @@ const WordleWithSpeech: React.FC = () => {
   const handleGuess = async (spokenGuess: string) => {
     if (spokenGuess.length !== 5) {
       setFeedback(['Invalid guess! Must be a 5-letter word.']);
+      timesTriedSayingWord++;
       return;
     }
 
     if (!(await validateGuess(spokenGuess))) {
       setFeedback(['Invalid guess! Must be a valid 5-letter word.']);
+      timesTriedSayingWord++;
       console.log(feedback);
       return;
     }
@@ -135,6 +141,7 @@ const WordleWithSpeech: React.FC = () => {
 
   const restart = () => {
     wordCounterRef.current += 1;
+    timesTriedSayingWord=0;
     setGuess('');
     setFeedback([]);
     setGameOver(false);
@@ -145,6 +152,7 @@ const WordleWithSpeech: React.FC = () => {
     fetchWord();
     setModalVisible(false);
     setKeyColors({});
+    setShowTypingField(false); // Reset typing field visibility
   };
 
   return (
@@ -156,12 +164,12 @@ const WordleWithSpeech: React.FC = () => {
         <Grid guesses={previousGuesses} />
       </div>
    
-
+      <div className='speak-button-container'>
       {isListening ? (
         <button
           onClick={stopListening}
           disabled={!isListening}
-          className="w-24 h-24 text-lg font-semibold text-white rounded-full transition duration-300 shadow-lg border-2 border-gray-600 bg-gray-400 cursor-not-allowed flex items-center justify-center animate-pulse"
+          className="speak-button w-24 h-24 text-lg font-semibold text-white rounded-full transition duration-300 shadow-lg border-2 border-gray-600 bg-gray-400 cursor-not-allowed flex items-center justify-center animate-pulse"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -182,7 +190,7 @@ const WordleWithSpeech: React.FC = () => {
         <button
           onClick={startListening}
           disabled={isListening || gameOver}
-          className="w-24 h-24 text-lg font-semibold text-white rounded-full transition duration-300 shadow-lg border-2 border-gray-600 flex items-center justify-center bg-gray-500 hover:bg-gray-600"
+          className="speak-button w-24 h-24 text-lg font-semibold text-white rounded-full transition duration-300 shadow-lg border-2 border-gray-600 flex items-center justify-center bg-gray-500 hover:bg-gray-600"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -200,24 +208,25 @@ const WordleWithSpeech: React.FC = () => {
           </svg>
         </button>
       )}
-   <div className="flex flex-col items-center mb-4">
-   <form onSubmit={handleSubmit} className="flex items-center space-x-4">
-  <input
-    type="text"
-    value={input}
-    onChange={(e) => setInput(e.target.value)}
-    className="border border-gray-300 rounded-lg p-4 text-xl h-16 focus:outline-none focus:border-blue-500"
-    placeholder="Type your guess"
-  />
-  <button
-    type="submit"
-    className="bg-blue-500 text-white rounded-lg px-8 py-4 text-xl h-16 hover:bg-blue-600 focus:outline-none"
-  >
-    Submit
-  </button>
-</form>
-
       </div>
+    {showTypingField && (   
+   <div className="flex flex-col items-center mb-4">
+    <form onSubmit={handleSubmit} className="flex items-center space-x-4">
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          className="border border-gray-300 rounded-lg p-4 text-xl h-16 focus:outline-none focus:border-blue-500"
+          placeholder="Type your guess"
+        />
+        <button
+          type="submit"
+          className="bg-blue-500 text-white rounded-lg px-8 py-4 text-xl h-16 hover:bg-blue-600 focus:outline-none"
+        >
+          Submit
+        </button>
+      </form>
+    </div>)}
       {modalVisible && (
         <Modal
           message={win ? `You won, Congratulations! The word was ${targetWord}` : `Game over! The word was ${targetWord}`}
