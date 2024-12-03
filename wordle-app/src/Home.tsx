@@ -10,6 +10,7 @@ interface PreviousGuess {
   guess: string;
   feedback: string[];
 }
+console.log("Hello from Home.tsx");
 
 const WordleWithSpeech: React.FC = () => {
   const [guess, setGuess] = useState<string>('');
