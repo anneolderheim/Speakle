@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { evaluateGuess } from './speakleLogic';
 import Grid from './components/grid';
-import Modal from './components/Modal';
+import Modal from './components/Modal'; // Adjust the path as necessary
 import Keyboard from './components/Keyboard';
 import './Home.css';
+import axios from 'axios';
 
 interface PreviousGuess {
   guess: string;
@@ -12,16 +13,31 @@ interface PreviousGuess {
 
 const WordleWithSpeech: React.FC = () => {
   const [guess, setGuess] = useState<string>('');
+  const [spokenGuess, setSpokenGuess] = useState<string>(''); 
   const [feedback, setFeedback] = useState<string[]>([]);
   const [gameOver, setGameOver] = useState<boolean>(false);
   const [win, setWin] = useState<boolean>(false);
   const [isListening, setIsListening] = useState<boolean>(false);
+  const [waitingForConfirmation, setWaitingForConfirmation] = useState<boolean>(false);
   const [allowedGuesses, setAllowedGuesses] = useState<number>(6);
   const [previousGuesses, setPreviousGuesses] = useState<PreviousGuess[]>([]);
   const [modalVisible, setModalVisible] = useState<boolean>(false);
   const [targetWord, setTargetWord] = useState<string>(''); // State to hold the target word
   const [keyColors, setKeyColors] = useState<{ [key: string]: string }>({});
-  const [input, setInput] = useState<string>(''); 
+  const [input, setInput] = useState<string>('');
+  const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
+  const [definitionSpoken, setDefinitionSpoken] = useState<boolean>(false); // Add this line
+  const [playModalAudio, setPlayModalAudio] = useState<boolean>(false);
+
+    //Speech recognition settings
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+  
+    recognition.continuous = false;
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    
   const [showTypingField, setShowTypingField] = useState<boolean>(true); // Controls visibility of typing field
   const wordCounterRef = useRef<number>(0); // Use useRef for a persistent counter
   
@@ -57,19 +73,22 @@ const WordleWithSpeech: React.FC = () => {
     return selectedWord || '';
   }
 
-  // Speech recognition settings
-  const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-  const recognition = new SpeechRecognition();
-
-  recognition.continuous = false;
-  recognition.lang = 'en-US';
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
 
   recognition.onresult = (event: any) => {
-    const spokenGuess = event.results[0][0].transcript.trim().toLowerCase();
-    setGuess(spokenGuess);
-    handleGuess(spokenGuess);
+    const transcript = event.results[0][0].transcript.trim().toLowerCase();
+    if (waitingForConfirmation) {
+      if (transcript === 'yes') {
+        handleGuess(spokenGuess); // Process the guess
+      } else if (transcript === 'no') {
+        setFeedback(['Please try again.']); // Let user guess again
+      }
+      setWaitingForConfirmation(false); 
+    } else {
+      setSpokenGuess(transcript); // Store the spoken word
+      handleSynthesize(`Did you say "${transcript}"? Please say yes or no.`); // Synthesize the confirmation message
+      setFeedback([`Did you say "${transcript}"? Please say yes or no.`]); // Ask for confirmation
+      setWaitingForConfirmation(true); 
+    }
   };
 
   recognition.onerror = (event: any) => {
@@ -77,8 +96,8 @@ const WordleWithSpeech: React.FC = () => {
   };
 
   const startListening = () => {
-    setIsListening(true);
-    recognition.start();
+      setIsListening(true);
+      recognition.start();
   };
 
   const stopListening = () => {
@@ -90,36 +109,57 @@ const WordleWithSpeech: React.FC = () => {
     e.preventDefault();
     setGuess(input)
     handleGuess(input);
+    // handleSynthesize(input);
     setInput(''); 
   };
+
+  const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
   const handleGuess = async (spokenGuess: string) => {
     if (spokenGuess.length !== 5) {
       setFeedback(['Invalid guess! Must be a 5-letter word.']);
+      handleSynthesize('Invalid guess! Must be a 5-letter word.');
       timesTriedSayingWord++;
       return;
     }
-
     if (!(await validateGuess(spokenGuess))) {
       setFeedback(['Invalid guess! Must be a valid 5-letter word.']);
       timesTriedSayingWord++;
       console.log(feedback);
       return;
     }
-    // checks if the guessed word is in the word list
+    if (spokenGuess === targetWord) {
+      setWin(true);
+      setGameOver(true);
+      const guessFeedback = evaluateGuess(spokenGuess, targetWord);
+      setPreviousGuesses([...previousGuesses, { guess: spokenGuess, feedback: guessFeedback }]);
+      setFeedback(guessFeedback);
+      setDefinitionSpoken(false); // Reset the definition spoken flag
+      handleSynthesize(`Congratulations, you won! The word was ${targetWord}!`);
+      
+      await delay(5000);
+      setPlayModalAudio(true);
+      setModalVisible(true); // Show modal on win
+      return;
+    } else if (allowedGuesses - 1 === 0) {
+      setGameOver(true);
+      const guessFeedback = evaluateGuess(spokenGuess, targetWord);
+      setPreviousGuesses([...previousGuesses, { guess: spokenGuess, feedback: guessFeedback }]);
+      setFeedback(guessFeedback);
+      handleSynthesize(`Game over! The word was ${targetWord}`);
+      await delay(3000);
+      
+      setModalVisible(true); // Show modal on game over
+      return;
+    }
+    
     const guessFeedback = evaluateGuess(spokenGuess, targetWord);
     setPreviousGuesses([...previousGuesses, { guess: spokenGuess, feedback: guessFeedback }]);
     setFeedback(guessFeedback);
     setAllowedGuesses(allowedGuesses - 1);
+    handleSynthesize(`You guessed ${spokenGuess}. ${guessFeedback.join(' ')}`);
 
-    if (spokenGuess === targetWord) {
-      setWin(true);
-      setGameOver(true);
-      setModalVisible(true); // Show modal on win
-    } else if (allowedGuesses - 1 === 0) {
-      setGameOver(true);
-      setModalVisible(true); // Show modal on game over
-    }
+    
   };
 
   const closeModal = () => {
@@ -137,7 +177,6 @@ const WordleWithSpeech: React.FC = () => {
       return false;
     }
   };
-  
 
   const restart = () => {
     wordCounterRef.current += 1;
@@ -150,8 +189,21 @@ const WordleWithSpeech: React.FC = () => {
     setAllowedGuesses(6);
     setPreviousGuesses([]);
     fetchWord();
-    setModalVisible(false);
-    setKeyColors({});
+    setModalVisible(false); 
+    setDefinitionSpoken(false); // Reset the definition spoken flag
+  };
+
+  const handleSynthesize = async (text: string) => {
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+
+    const response = await axios.post('http://localhost:3001/synthesize', { text });
+    const audioSrc = `data:audio/mp3;base64, ${response.data.audioContent}`;
+    const audioElement = new Audio(audioSrc);
+    setAudio(audioElement);
+    audioElement.play();
     setShowTypingField(false); // Reset typing field visibility
   };
 
@@ -232,6 +284,7 @@ const WordleWithSpeech: React.FC = () => {
           message={win ? `You won, Congratulations! The word was ${targetWord}` : `Game over! The word was ${targetWord}`}
           onRestart={restart}
           onClose={closeModal}
+          // onDefinitionFetch={handleDefinitionFetch} // Pass the handleDefinitionFetch function
         />
       )}
 
