@@ -85,21 +85,29 @@ const WordleWithSpeech: React.FC = () => {
     console.log("Times failed to say the word:", timesTriedSayingWord);
 
 
-    if(timesTriedSayingWord>1 && !showTypingField){
-      setShowTypingField(true);
-      setFeedback(['Try writing the answer instead.']);
-      handleSynthesize('Try writing the answer instead.');
-      return;
-    }
+
     if (waitingForConfirmation) {
       if (transcript === 'yes') {
         handleGuess(spokenGuess); // Process the guess
+        setWaitingForConfirmation(false); 
       } else if (transcript === 'no') {
+        if(timesTriedSayingWord>1 && !showTypingField){
+          setShowTypingField(true);
+          setFeedback(['Try writing the answer instead.']);
+          handleSynthesize('Try writing the answer instead.');
+          setWaitingForConfirmation(false);
+          return;
+        }
         setFeedback(['Please try again.']); // Let user guess again
         handleSynthesize('Please try again.'); // Synthesize the message
         setTimesTriedSayingWord((prev) => prev + 1); // Increment using the setter
+        setWaitingForConfirmation(false); 
+      } else {
+        // If the transcript is neither "yes" nor "no", ask for confirmation again
+        setFeedback([`Did not hear you. "${spokenGuess}"? Please say yes or no.`]);
+        handleSynthesize(`Did not hear you.  Please say yes or no.`);
       }
-      setWaitingForConfirmation(false); 
+      // setWaitingForConfirmation(false); 
     } else {
       setSpokenGuess(transcript); // Store the spoken word
       handleSynthesize(`Did you say "${transcript}"? Please say yes or no.`); // Synthesize the confirmation message
@@ -175,7 +183,8 @@ const WordleWithSpeech: React.FC = () => {
     setFeedback(guessFeedback);
     setAllowedGuesses(allowedGuesses - 1);
     handleSynthesize(`You guessed ${spokenGuess}. ${guessFeedback.join(' ')}`);
-
+    setShowTypingField(false);
+    setTimesTriedSayingWord((prev) => 0); // Reset the times tried saying word
     
   };
 
