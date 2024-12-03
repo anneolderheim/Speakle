@@ -28,6 +28,10 @@ const WordleWithSpeech: React.FC = () => {
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
   const [definitionSpoken, setDefinitionSpoken] = useState<boolean>(false); // Add this line
   const [playModalAudio, setPlayModalAudio] = useState<boolean>(false);
+  const [showTypingField, setShowTypingField] = useState<boolean>(false); // Controls visibility of typing field
+  const [timesTriedSayingWord, setTimesTriedSayingWord] = useState<number>(0);
+
+
 
     //Speech recognition settings
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -38,12 +42,11 @@ const WordleWithSpeech: React.FC = () => {
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
     
-  const [showTypingField, setShowTypingField] = useState<boolean>(true); // Controls visibility of typing field
   const wordCounterRef = useRef<number>(0); // Use useRef for a persistent counter
   
-  let timesTriedSayingWord = 0;
 
   async function fetchWord() {
+    //Uncomment the section below and comment out the section below it to select a random word from the entire list intstead of a selected one
     //const randomWord = await getRandomWordFromFile('/wordList.txt');
     //setTargetWord(randomWord);
     const selectedWord = await getSelectedWordFromFile('/wordList-testing.txt');
@@ -76,11 +79,21 @@ const WordleWithSpeech: React.FC = () => {
 
   recognition.onresult = (event: any) => {
     const transcript = event.results[0][0].transcript.trim().toLowerCase();
+    console.log('Transcript:', transcript);
+    console.log("Times failed to say the word:", timesTriedSayingWord);
+    if(timesTriedSayingWord>1){
+      setFeedback(['Try writing the answer instead.']);
+      handleSynthesize('Try writing the answer instead.');
+      setShowTypingField(true);
+      return;
+    }
     if (waitingForConfirmation) {
       if (transcript === 'yes') {
         handleGuess(spokenGuess); // Process the guess
       } else if (transcript === 'no') {
         setFeedback(['Please try again.']); // Let user guess again
+        handleSynthesize('Please try again.'); // Synthesize the message
+        setTimesTriedSayingWord((prev) => prev + 1); // Increment using the setter
       }
       setWaitingForConfirmation(false); 
     } else {
@@ -119,12 +132,12 @@ const WordleWithSpeech: React.FC = () => {
     if (spokenGuess.length !== 5) {
       setFeedback(['Invalid guess! Must be a 5-letter word.']);
       handleSynthesize('Invalid guess! Must be a 5-letter word.');
-      timesTriedSayingWord++;
+      setTimesTriedSayingWord((prev) => prev + 1);
       return;
     }
     if (!(await validateGuess(spokenGuess))) {
       setFeedback(['Invalid guess! Must be a valid 5-letter word.']);
-      timesTriedSayingWord++;
+      setTimesTriedSayingWord((prev) => prev + 1); 
       console.log(feedback);
       return;
     }
@@ -180,7 +193,7 @@ const WordleWithSpeech: React.FC = () => {
 
   const restart = () => {
     wordCounterRef.current += 1;
-    timesTriedSayingWord=0;
+    setTimesTriedSayingWord((prev) => 0);
     setGuess('');
     setFeedback([]);
     setGameOver(false);
@@ -204,7 +217,6 @@ const WordleWithSpeech: React.FC = () => {
     const audioElement = new Audio(audioSrc);
     setAudio(audioElement);
     audioElement.play();
-    setShowTypingField(false); // Reset typing field visibility
   };
 
   return (
