@@ -29,6 +29,7 @@ const WordleWithSpeech: React.FC = () => {
   const [definitionSpoken, setDefinitionSpoken] = useState<boolean>(false); // Add this line
   const [playModalAudio, setPlayModalAudio] = useState<boolean>(false);
   const [showTypingField, setShowTypingField] = useState<boolean>(false); // Controls visibility of typing field
+
   const [timesTriedSayingWord, setTimesTriedSayingWord] = useState<number>(0);
 
 
@@ -79,12 +80,14 @@ const WordleWithSpeech: React.FC = () => {
 
   recognition.onresult = (event: any) => {
     const transcript = event.results[0][0].transcript.trim().toLowerCase();
-    console.log('Transcript:', transcript);
+    console.log('full transsprict:', event.results.transcript);
     console.log("Times failed to say the word:", timesTriedSayingWord);
-    if(timesTriedSayingWord>1){
+
+
+    if(timesTriedSayingWord>1 && !showTypingField){
+      setShowTypingField(true);
       setFeedback(['Try writing the answer instead.']);
       handleSynthesize('Try writing the answer instead.');
-      setShowTypingField(true);
       return;
     }
     if (waitingForConfirmation) {
